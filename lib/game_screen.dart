@@ -46,7 +46,7 @@ class GameScreen extends StatefulWidget {
 }
 
 class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
-  final List<String> _emoji = const [
+  final List<String> _allEmoji = const [
     "🍎",
     "🐶",
     "⚽",
@@ -55,7 +55,65 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     "🌟",
     "🍕",
     "🐼",
+    "🎮",
+    "🎨",
+    "🎭",
+    "🎪",
+    "🎯",
+    "🎲",
+    "🎸",
+    "🎹",
+    "🏀",
+    "🏈",
+    "⚾",
+    "🎾",
+    "🏐",
+    "🏉",
+    "🎱",
+    "🏓",
+    "🍔",
+    "🍟",
+    "🌭",
+    "🍿",
+    "🧁",
+    "🍰",
+    "🎂",
+    "🍩",
+    "🐱",
+    "🐭",
+    "🐹",
+    "🐰",
+    "🦊",
+    "🐻",
+    "🐨",
+    "🐯",
+    "🌺",
+    "🌸",
+    "🌼",
+    "🌻",
+    "🌷",
+    "🌹",
+    "💐",
+    "🌴",
+    "⭐",
+    "✨",
+    "💫",
+    "🌙",
+    "☀️",
+    "⚡",
+    "🔥",
+    "💧",
+    "🎈",
+    "🎁",
+    "🎀",
+    "🎊",
+    "🎉",
+    "🏆",
+    "🥇",
+    "🎖️",
   ];
+
+  late List<String> _emoji;
 
   late List<CardItem> _cards;
   int? _firstIndex;
@@ -79,13 +137,13 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
   bool _hasNetworkError = false;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
 
-  Timer? _adDelayTimer;
-  bool _canShowAd = false;
-  bool _isFirstGame = true;
-
   @override
   void initState() {
     super.initState();
+
+    // Har safar o'yin boshlanganda tasodifiy emojilar tanlaymiz
+    _selectRandomEmojis();
+
     _winController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 600),
@@ -96,13 +154,18 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     );
 
     _setupConnectivityListener();
+
+    // Reklamalarni darhol yuklaymiz
     _loadBannerAd();
     _loadInterstitialAd();
+
     _loadHistory();
     _newGame();
+  }
 
-    // Start 20-second timer for first game ad
-    _startAdDelayTimer();
+  void _selectRandomEmojis() {
+    final shuffled = List<String>.from(_allEmoji)..shuffle();
+    _emoji = shuffled.take(8).toList();
   }
 
   void _setupConnectivityListener() {
@@ -122,22 +185,8 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
           _isLoading = false;
           _hasNetworkError = false;
         });
-        if (_gameStarted && !_timer!.isActive) {
+        if (_gameStarted && (_timer == null || !_timer!.isActive)) {
           _startTimer();
-        }
-      }
-    });
-  }
-
-  void _startAdDelayTimer() {
-    _canShowAd = false;
-    _adDelayTimer?.cancel();
-    _adDelayTimer = Timer(const Duration(seconds: 20), () {
-      if (mounted) {
-        setState(() => _canShowAd = true);
-        if (_isFirstGame) {
-          _showInterstitialAd();
-          _isFirstGame = false;
         }
       }
     });
@@ -146,7 +195,6 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
   @override
   void dispose() {
     _timer?.cancel();
-    _adDelayTimer?.cancel();
     _winController.dispose();
     _bannerAd?.dispose();
     _interstitialAd?.dispose();
@@ -161,9 +209,11 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
       request: const AdRequest(),
       listener: BannerAdListener(
         onAdLoaded: (_) {
+          debugPrint('Banner ad loaded');
           if (mounted) setState(() => _isBannerLoaded = true);
         },
         onAdFailedToLoad: (ad, error) {
+          debugPrint('Banner ad failed: $error');
           ad.dispose();
           if (mounted) setState(() => _isBannerLoaded = false);
         },
@@ -177,34 +227,43 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
       request: const AdRequest(),
       adLoadCallback: InterstitialAdLoadCallback(
         onAdLoaded: (ad) {
+          debugPrint('Interstitial ad loaded');
           if (mounted) {
             setState(() => _interstitialAd = ad);
           }
         },
         onAdFailedToLoad: (error) {
+          debugPrint('Interstitial ad failed: $error');
           if (mounted) {
             setState(() => _interstitialAd = null);
           }
+          // Qayta urinib ko'ramiz
+          Future.delayed(const Duration(seconds: 5), () {
+            if (mounted) _loadInterstitialAd();
+          });
         },
       ),
     );
   }
 
   void _showInterstitialAd() {
-    if (_interstitialAd != null && _canShowAd) {
+    if (_interstitialAd != null) {
       _interstitialAd!.fullScreenContentCallback = FullScreenContentCallback(
         onAdDismissedFullScreenContent: (ad) {
+          debugPrint('Interstitial ad dismissed');
           ad.dispose();
-          _loadInterstitialAd();
+          _loadInterstitialAd(); // Keyingi uchun yuklaymiz
         },
         onAdFailedToShowFullScreenContent: (ad, error) {
+          debugPrint('Interstitial ad show failed: $error');
           ad.dispose();
           _loadInterstitialAd();
         },
       );
       _interstitialAd!.show();
       _interstitialAd = null;
-      _canShowAd = false;
+    } else {
+      debugPrint('Interstitial ad not ready');
     }
   }
 
@@ -271,10 +330,8 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
   void _newGame() {
     _stopTimer();
 
-    // Start 20-second timer for restart ad
-    if (!_isFirstGame) {
-      _startAdDelayTimer();
-    }
+    // Har safar yangi o'yinda yangi emojilar tanlaymiz
+    _selectRandomEmojis();
 
     final pairsCount = 8;
     final ids = List<int>.generate(pairsCount, (i) => i);
@@ -411,7 +468,10 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
             TextButton.icon(
               onPressed: () {
                 Navigator.pop(ctx);
-                _newGame();
+                // Reklamani ko'rsatamiz va keyin yangi o'yin boshlaymiz
+                _showInterstitialAd();
+                // Reklama yopilgandan so'ng yangi o'yin avtomatik boshlanadi
+                Future.delayed(const Duration(milliseconds: 500), _newGame);
               },
               icon: const Icon(Icons.refresh),
               label: const Text("New Game"),
@@ -560,7 +620,10 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
           ),
           IconButton(
             tooltip: "Restart",
-            onPressed: _newGame,
+            onPressed: () {
+              _showInterstitialAd();
+              Future.delayed(const Duration(milliseconds: 500), _newGame);
+            },
             icon: const Icon(Icons.refresh_rounded),
           ),
           const SizedBox(width: 4),
@@ -570,13 +633,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
         children: [
           Column(
             children: [
-              if (_isBannerLoaded && _bannerAd != null)
-                Container(
-                  alignment: Alignment.center,
-                  width: _bannerAd!.size.width.toDouble(),
-                  height: _bannerAd!.size.height.toDouble(),
-                  child: AdWidget(ad: _bannerAd!),
-                ),
+              // Stats container
               Container(
                 margin: EdgeInsets.symmetric(
                   horizontal: horizontalPadding,
@@ -626,6 +683,8 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                   },
                 ),
               ),
+
+              // Game grid
               Expanded(
                 child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
@@ -663,7 +722,54 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
+
+              // Banner Ad - Alohida dizayn bilan
+              if (_isBannerLoaded && _bannerAd != null)
+                Container(
+                  margin: EdgeInsets.only(
+                    left: horizontalPadding,
+                    right: horizontalPadding,
+                    bottom: 12,
+                    top: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Theme.of(context).colorScheme.surfaceVariant,
+                        Theme.of(context).colorScheme.surface,
+                      ],
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.outline.withOpacity(0.2),
+                      width: 1,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.shadow.withOpacity(0.1),
+                        blurRadius: 8,
+                        offset: const Offset(0, -2),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Container(
+                      alignment: Alignment.center,
+                      width: _bannerAd!.size.width.toDouble(),
+                      height: _bannerAd!.size.height.toDouble(),
+                      child: AdWidget(ad: _bannerAd!),
+                    ),
+                  ),
+                )
+              else
+                const SizedBox(height: 12),
             ],
           ),
 
